@@ -6,7 +6,7 @@ import { SMOKES, TICKS, VERBS, type Decision, type General, type GeneralView } f
 import { fence } from './doctrine.ts'
 
 export interface Provider { base: string; key: string; rpm: number; tpm: number; json: boolean }
-export interface Link { provider: string; model: string }
+export interface Link { provider: string; model: string; extra?: Record<string, unknown> } // extra: sent with each request (e.g. thinking off)
 export interface Config { providers: Record<string, Provider>; houses: Record<HouseId, Link[]> }
 export function loadConfig(): Config {
   const c: Config = JSON.parse(readFileSync(new URL('./providers.json', import.meta.url), 'utf8'))
@@ -110,13 +110,15 @@ export function parseDecision(text: string, h: HouseId): { d?: Decision; error?:
 // ---- the general
 export function modelGeneral(h: HouseId, cfg: Config = loadConfig(), env: Record<string, string | undefined> = process.env, f: Fetch = fetch): General {
   const chain = cfg.houses[h]
-  let at = 0 // index into the fallback chain; moves forward when a provider stays down
+  // links that are gone for good (bad key, retired model): skipped for the rest of the battle. Anything else (a busy
+  // provider, one bad request) only skips that link for this one call: the next call starts at the top of the chain again
+  const dead = new Set<number>(), timeouts: number[] = []
   const stats = { calls: 0, tokens: 0 }
 
   async function chat(messages: { role: string; content: string }[]) {
-    for (; at < chain.length; at++) {
+    for (let at = 0; at < chain.length; at++) {
       const link = chain[at], p = cfg.providers[link.provider]
-      if (p.key && !env[p.key]) continue
+      if (dead.has(at) || (p.key && !env[p.key])) continue
       const est = Math.ceil(messages.reduce((a, m) => a + m.content.length, 0) / 4) + 600
       for (let attempt = 0; attempt < 4; attempt++) {
         await take(link.provider, p, est)
@@ -125,16 +127,23 @@ export function modelGeneral(h: HouseId, cfg: Config = loadConfig(), env: Record
           r = await f(`${p.base}/chat/completions`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', ...(p.key ? { authorization: `Bearer ${env[p.key]}` } : {}) },
-            body: JSON.stringify({ model: link.model, messages, temperature: 0.7, max_tokens: 700, ...(p.json ? { response_format: { type: 'json_object' } } : {}) }),
+            body: JSON.stringify({ model: link.model, messages, temperature: 0.7, max_tokens: 1200, ...(p.json ? { response_format: { type: 'json_object' } } : {}), ...link.extra }), // extra: thinking off/low (providers.json), so the answer comes fast and isn't empty
             signal: AbortSignal.timeout(120_000),
           })
-        } catch { await sleep(5_000 * 2 ** attempt); continue }
+        } catch (e) {
+          const slow = (e as Error).name === 'TimeoutError'
+          console.error(`::warning::${h} ${link.provider}:${link.model} ${slow ? 'took over 2 minutes' : 'unreachable'}`)
+          if (slow) { if ((timeouts[at] = (timeouts[at] ?? 0) + 1) >= 3) dead.add(at); break } // too slow: its backup answers this turn; three strikes and it's out for the night
+          await sleep(5_000 * 2 ** attempt); continue
+        }
         if (r.status === 429 || r.status >= 500) { await sleep((Number(r.headers.get('retry-after')) || 10 * 2 ** attempt) * 1000); continue }
-        if (!r.ok) break // 4xx: wrong model id or key; try the next link
+        if (!r.ok) { if ([401, 403, 404, 410].includes(r.status)) dead.add(at); console.error(`::warning::${h} ${link.provider}:${link.model} answered ${r.status}: ${(await r.text().catch(() => '')).slice(0, 300).replace(/\s+/g, ' ')}`); break } // 4xx: wrong model id or key; try the next link
         const j: any = await r.json()
         stats.calls++
         stats.tokens += j.usage?.total_tokens ?? est
-        return { text: String(j.choices?.[0]?.message?.content ?? ''), model: `${link.provider}:${link.model}`, tokens: j.usage?.total_tokens ?? est }
+        const text = String(j.choices?.[0]?.message?.content ?? '')
+        if (!text.trim()) { console.error(`::warning::${h} ${link.provider}:${link.model} gave an empty answer`); break } // spent it all thinking: next link, this call only
+        return { text, model: `${link.provider}:${link.model}`, tokens: j.usage?.total_tokens ?? est }
       }
     }
     throw new ProviderDown(`${h}: every provider in the chain failed`)
@@ -158,7 +167,7 @@ export function modelGeneral(h: HouseId, cfg: Config = loadConfig(), env: Record
       let res = parseDecision(first.text, h), retries = 0, tokens = first.tokens
       if (res.error) {
         retries = 1
-        const again = await chat([...messages, { role: 'assistant', content: first.text.slice(0, 2000) }, { role: 'user', content: `That answer was rejected: ${res.error}. Reply with the corrected JSON object only.` }])
+        const again = await chat([...messages, { role: 'assistant', content: first.text.slice(0, 2000) || '(no answer)' }, { role: 'user', content: `That answer was rejected: ${res.error}. Reply with the corrected JSON object only.` }])
         tokens += again.tokens
         res = parseDecision(again.text, h)
       }

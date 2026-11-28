@@ -1,5 +1,5 @@
 {
-  "_note": "Free tiers change without notice. Edit here, not in code. `npm run check` pings every model below. Ids checked against each provider's public model list on 2026-11-22.",
+  "_note": "Free tiers change without notice. Edit here, not in code. `npm run check` pings every model below. Checked 2026-11-28: NIM retired gemma-4-31b-it (24 Nov); kimi-k3.1-pro and mistral-large-4 took over 3 minutes per turn on NIM's free tier, so they're out. 'extra' is sent with each request: thinking off (NIM) or low (Groq gpt-oss), else they reason past the time limit.",
   "providers": {
     "groq": {
       "base": "https://api.groq.com/openai/v1",
@@ -34,11 +34,17 @@
     "rhino": [
       {
         "provider": "groq",
-        "model": "openai/gpt-oss-120b"
+        "model": "openai/gpt-oss-120b",
+        "extra": {
+          "reasoning_effort": "low"
+        }
       },
       {
         "provider": "groq",
-        "model": "openai/gpt-oss-20b"
+        "model": "openai/gpt-oss-20b",
+        "extra": {
+          "reasoning_effort": "low"
+        }
       },
       {
         "provider": "local",
@@ -51,8 +57,11 @@
         "model": "qwen/qwen3.8-27b"
       },
       {
-        "provider": "nim",
-        "model": "moonshotai/kimi-k3.1-pro"
+        "provider": "groq",
+        "model": "openai/gpt-oss-20b",
+        "extra": {
+          "reasoning_effort": "low"
+        }
       },
       {
         "provider": "local",
@@ -62,11 +71,28 @@
     "orchid": [
       {
         "provider": "nim",
-        "model": "nvidia/nemotron-3-ultra-550b-a55b"
+        "model": "nvidia/nemotron-3-ultra-550b-a55b",
+        "extra": {
+          "chat_template_kwargs": {
+            "enable_thinking": false
+          }
+        }
       },
       {
         "provider": "nim",
-        "model": "nvidia/nemotron-3.5-lightning-30b-a3b"
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "extra": {
+          "chat_template_kwargs": {
+            "enable_thinking": false
+          }
+        }
+      },
+      {
+        "provider": "groq",
+        "model": "openai/gpt-oss-20b",
+        "extra": {
+          "reasoning_effort": "low"
+        }
       },
       {
         "provider": "local",
@@ -75,16 +101,20 @@
     ],
     "tiger": [
       {
-        "provider": "openrouter",
-        "model": "google/gemma-4-31b-it:free"
+        "provider": "nim",
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "extra": {
+          "chat_template_kwargs": {
+            "enable_thinking": false
+          }
+        }
       },
       {
-        "provider": "nim",
-        "model": "google/gemma-4-31b-it"
-      },
-      {
-        "provider": "nim",
-        "model": "mistralai/mistral-large-4-1t-a52b"
+        "provider": "groq",
+        "model": "openai/gpt-oss-20b",
+        "extra": {
+          "reasoning_effort": "low"
+        }
       },
       {
         "provider": "local",
