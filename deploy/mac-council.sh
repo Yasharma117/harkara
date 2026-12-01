@@ -19,7 +19,8 @@ git fetch -q origin main && git checkout -q -B main origin/main && git reset -q 
 grep -q "\"id\":\"$ID\"" client/public/replay/index.json && { log "$ID already fought"; exit 0; }
 
 log "starting Inkling on the GPU"
-llama-server -m "$MODEL" --host 127.0.0.1 --port "$PORT" -c 8192 -np 1 --jinja -ngl 99 # one general at a time: four at once overflow 17 GB > /tmp/harkara-inkling.log 2>&1 &
+# one general at a time (-np 1): four at once overflow the 17 GB
+llama-server -m "$MODEL" --host 127.0.0.1 --port "$PORT" -c 8192 -np 1 --jinja -ngl 99 > /tmp/harkara-inkling.log 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
 for i in $(seq 1 150); do curl -fs "http://127.0.0.1:$PORT/health" >/dev/null && break; sleep 2; done
