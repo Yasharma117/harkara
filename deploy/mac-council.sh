@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# The Mac's part of the nightly: War Council battle 2 on Inkling 2 Mini, on the Mac's GPU (free; GitHub's runner has no
+# GPU and would take ~20 min a turn). Run by launchd at 01:30 IST (deploy/com.harkara.council.plist). If GitHub's nightly
+# already fought battle 2 on Gemma (the Mac was asleep), this does nothing; if this posts first, GitHub skips battle 2.
+#   bash deploy/mac-council.sh            (MODEL, REPO, PORT, WATCHES overridable)
+set -uo pipefail
+REPO=${REPO:-$HOME/otherfm/harkara-council} # its own clone: never touches the working copy
+MODEL=${MODEL:-/Volumes/HOARDE/models/Inkling-2-Mini-GSQ-RCO-IQ2_S.gguf}
+PORT=${PORT:-8091}
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+[ -d "$REPO/.git" ] || git clone -q https://github.com/Yasharma117/harkara.git "$REPO" || exit 1
+cd "$REPO" || exit 1
+log() { echo "$(date '+%F %T') $*"; }
+DATE=$(TZ=Asia/Kolkata date +%F)
+ID="ladder-$DATE-2"
+
+[ -s "$MODEL" ] || { log "model file missing ($MODEL): is the drive mounted?"; exit 1; }
+git fetch -q origin main && git checkout -q -B main origin/main && git reset -q --hard origin/main || { log "couldn't update main"; exit 1; }
+grep -q "\"id\":\"$ID\"" client/public/replay/index.json && { log "$ID already fought"; exit 0; }
+
+log "starting Inkling on the GPU"
+llama-server -m "$MODEL" --host 127.0.0.1 --port "$PORT" -c 8192 -np 1 --jinja -ngl 99 # one general at a time: four at once overflow 17 GB > /tmp/harkara-inkling.log 2>&1 &
+SERVER=$!
+trap 'kill $SERVER 2>/dev/null' EXIT
+for i in $(seq 1 150); do curl -fs "http://127.0.0.1:$PORT/health" >/dev/null && break; sleep 2; done
+curl -fs "http://127.0.0.1:$PORT/health" >/dev/null || { log "Inkling didn't start"; tail -20 /tmp/harkara-inkling.log; exit 1; }
+
+# battle 2 only, all four generals on Inkling; dealt tactics (the Mac doesn't read the visitor queue)
+caffeinate -i env LOCAL_LLM_URL="http://127.0.0.1:$PORT/v1" LOCAL_MAX_TOKENS=3000 LOCAL_EXTRA='{"chat_template_kwargs":{"reasoning_effort":"low"}}' LADDER_MODELS=local,inkling LADDER_DIR="$(mktemp -d)" \
+  node engine/ladder.ts --battles 2 --only 2 --date "$DATE" --watches "${WATCHES:-30}" || { log "battle failed"; exit 1; }
+[ -f "client/public/replay/$ID/end.json" ] || { log "no result for $ID"; exit 1; }
+
+git add "client/public/replay/$ID" client/public/replay/index.json client/public/replay/ladder.json
+git commit -qm "council $ID on Inkling 2 Mini (Mac GPU)" || exit 1
+for try in 1 2 3; do git push -q origin HEAD:main && { log "published $ID"; exit 0; }; git pull -q --rebase origin main || break; done
+log "couldn't push $ID"; exit 1

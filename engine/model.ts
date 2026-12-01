@@ -143,7 +143,11 @@ export function modelGeneral(h: HouseId, cfg: Config = loadConfig(), env: Record
         stats.calls++
         stats.tokens += j.usage?.total_tokens ?? est
         const text = String(j.choices?.[0]?.message?.content ?? '')
-        if (!text.trim()) { console.error(`::warning::${h} ${link.provider}:${link.model} gave an empty answer`); break } // spent it all thinking: next link, this call only
+        if (!text.trim()) { // spent it all thinking: its backup answers this turn; the last link has none, so it tries again
+          console.error(`::warning::${h} ${link.provider}:${link.model} gave an empty answer`)
+          if (chain.slice(at + 1).some(l => !cfg.providers[l.provider].key || env[cfg.providers[l.provider].key])) break
+          continue
+        }
         return { text, model: `${link.provider}:${link.model}`, tokens: j.usage?.total_tokens ?? est }
       }
     }

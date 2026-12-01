@@ -41,7 +41,8 @@ const cfg = loadConfig()
 const council = process.env.COUNCIL_MODEL
 if (a.local) for (const h of HOUSES) cfg.houses[h] = [
   ...(council ? [{ provider: council.slice(0, council.indexOf(':')), model: council.slice(council.indexOf(':') + 1), extra: { reasoning: { effort: 'low' } } }] : []),
-  { provider: 'local', model: 'local', extra: { max_tokens: 700 } },
+  // LOCAL_MAX_TOKENS / LOCAL_EXTRA (JSON): per-model request settings, e.g. the Mac's Inkling thinks first and needs reasoning_effort low
+  { provider: 'local', model: 'local', extra: { max_tokens: Number(process.env.LOCAL_MAX_TOKENS) || 700, ...JSON.parse(process.env.LOCAL_EXTRA || '{}') } },
 ]
 const live = a.models || a.local
 const generals = Object.fromEntries(HOUSES.map(h => [h, live ? recorded(h, modelGeneral(h, cfg)) : scripted(h)])) as Record<HouseId, General>

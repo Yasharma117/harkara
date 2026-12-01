@@ -12,7 +12,7 @@ import { HOUSES, type HouseId } from './map.ts'
 import type { Entry } from './doctrine.ts'
 import { DECK, compose } from './tactics.ts'
 
-const { values: a } = parseArgs({ options: { battles: { type: 'string', default: process.env.LADDER_BATTLES ?? '2' }, date: { type: 'string' }, watches: { type: 'string', default: '30' } } })
+const { values: a } = parseArgs({ options: { only: { type: 'string' }, battles: { type: 'string', default: process.env.LADDER_BATTLES ?? '2' }, date: { type: 'string' }, watches: { type: 'string', default: '30' } } })
 const DIR = process.env.LADDER_DIR ?? join(import.meta.dirname, '../data/ladder')
 const REPLAY = join(import.meta.dirname, '../client/public/replay')
 const RESULTS = join(REPLAY, 'ladder.json')
@@ -36,7 +36,9 @@ function dealt(h: HouseId, key: string, r: () => number): Entry {
 // the model each council battle runs on, in turn (LADDER_MODELS=local,openrouter:thinkingmachines/inkling-2-mini).
 // 'local' is the runner's Gemma; anything else is a hosted model, given to run.ts as COUNCIL_MODEL
 const MODELS = (process.env.LADDER_MODELS ?? 'local').split(',').map(s => s.trim()).filter(Boolean)
-const MODEL_NAME: Record<string, string> = { local: 'Gemma 4 E4B', 'openrouter:thinkingmachines/inkling-2-mini': 'Inkling 2 Mini' }
+// a name without ':' is a model on the local server (local = the runner's Gemma; inkling = Inkling on the Mac's GPU, deploy/mac-council.sh)
+const MODEL_NAME: Record<string, string> = { local: 'Gemma 4 E4B', inkling: 'Inkling 2 Mini', 'openrouter:thinkingmachines/inkling-2-mini': 'Inkling 2 Mini' }
+const hosted = (m: string) => m.includes(':')
 const keyFor = (m: string) => ({ openrouter: 'OPENROUTER_API_KEY', groq: 'GROQ_API_KEY', nim: 'NVIDIA_API_KEY' } as Record<string, string>)[m.split(':')[0]]
 const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32)
 
@@ -62,12 +64,13 @@ const retire = () => writeFileSync(join(DIR, 'retire.json'), JSON.stringify(queu
 
 let failed = 0
 for (const b of plan) {
-  if (results.some(r => r.battles.some(x => x.id === b.id))) continue // already posted
+  if (results.some(r => r.battles.some(x => x.id === b.id))) continue // already posted (e.g. the Mac fought battle 2 first)
+  if (a.only && !a.only.split(',').includes(String(plan.indexOf(b) + 1))) continue // --only 2: this machine fights just those
   const docFile = join(DIR, `${b.id}.doctrines.json`)
   writeFileSync(docFile, JSON.stringify(Object.fromEntries(Object.entries(b.entries).map(([h, e]) => [h, e!.text]))))
   let m = MODELS[plan.indexOf(b) % MODELS.length]
-  if (m !== 'local' && !process.env[keyFor(m) ?? '']) { console.error(`::warning::ladder ${b.id}: no ${keyFor(m)} for ${m}; this battle runs on the local model`); m = 'local' }
-  const r = spawnSync(process.execPath, [join(import.meta.dirname, 'run.ts'), '--local', '--doctrines', docFile, '--id', b.id, '--seed', String(b.seed), '--watches', a.watches!], { stdio: 'inherit', env: { ...process.env, COUNCIL_MODEL: m === 'local' ? '' : m } })
+  if (hosted(m) && !process.env[keyFor(m) ?? '']) { console.error(`::warning::ladder ${b.id}: no ${keyFor(m)} for ${m}; this battle runs on the local model`); m = 'local' }
+  const r = spawnSync(process.execPath, [join(import.meta.dirname, 'run.ts'), '--local', '--doctrines', docFile, '--id', b.id, '--seed', String(b.seed), '--watches', a.watches!], { stdio: 'inherit', env: { ...process.env, COUNCIL_MODEL: hosted(m) ? m : '' } })
   if (r.status === 2) { console.error(`ladder ${b.id}: model server down, resumes on the next run`); process.exit(2) }
   const end = r.status === 0 ? read<any>(join(REPLAY, b.id, 'end.json'), null) : null
   if (!end) { // not the model server: something in this battle itself. Retire its entries so it can't block every night
