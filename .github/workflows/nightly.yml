@@ -40,6 +40,7 @@ jobs:
         run: bash deploy/nightly-actions.sh
         env:
           LADDER_BATTLES: ${{ inputs.battles || '2' }}
+          LADDER_MODELS: local,openrouter:thinkingmachines/inkling-2-mini # council battle 1 on the runner's Gemma, battle 2 on Inkling 2 Mini (OpenRouter, ~$0.05/night; falls back to Gemma without a key)
           TEST_QUEUE: ${{ inputs.rehearsal && 'deploy/rehearsal-queue.json' || '' }}
           PUSH: ${{ inputs.rehearsal && '0' || '1' }}
           LADDER_API: ${{ secrets.LADDER_API }}

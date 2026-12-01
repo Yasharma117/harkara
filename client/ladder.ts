@@ -70,9 +70,9 @@ export function ladder(COLOR: Record<string, string>, names: Record<string, stri
   }
   const results = async () => {
     const el = d.querySelector('#ld-results')!
-    const days: { date: string; battles: { id: string; winner: string; reason: string; entries: { house: string; by: string | null; text: string | null; score: number }[] }[] }[] = await fetch('replay/ladder.json').then(r => r.ok ? r.json() : []).catch(() => [])
+    const days: { date: string; battles: { id: string; model?: string | null; winner: string; reason: string; entries: { house: string; by: string | null; text: string | null; score: number }[] }[] }[] = await fetch('replay/ladder.json').then(r => r.ok ? r.json() : []).catch(() => [])
     if (!days.length) { el.textContent = 'No nights yet. The first results post the morning after launch.'; return }
-    el.innerHTML = days.slice().reverse().slice(0, 7).map(day => `<section><h4>${day.date}</h4>${day.battles.map(b => `<div class="ld-battle"><div class="ld-head"><b style="color:${COLOR[b.winner]}">${cap(b.winner)}</b> won <a href="#${b.id}" data-id="${b.id}">Watch it</a></div><ol>${b.entries.map(e => `<li style="--c:${COLOR[e.house]}"><b>${cap(e.house)}</b> ${e.score} pts <small>${e.by ? (/\(test\)/.test(e.by) ? 'rehearsal' : `by ${esc(e.by)}`) : 'dealt by lot'}</small>${e.text ? `<br>${tactics(e.text)}` : ''}</li>`).join('')}</ol></div>`).join('')}</section>`).join('')
+    el.innerHTML = days.slice().reverse().slice(0, 7).map(day => `<section><h4>${day.date}</h4>${day.battles.map(b => `<div class="ld-battle"><div class="ld-head"><b style="color:${COLOR[b.winner]}">${cap(b.winner)}</b> won${b.model ? ` <small>on ${esc(b.model)}</small>` : ''} <a href="#${b.id}" data-id="${b.id}">Watch it</a></div><ol>${b.entries.map(e => `<li style="--c:${COLOR[e.house]}"><b>${cap(e.house)}</b> ${e.score} pts <small>${e.by ? (/\(test\)/.test(e.by) ? 'rehearsal' : `by ${esc(e.by)}`) : 'dealt by lot'}</small>${e.text ? `<br>${tactics(e.text)}` : ''}</li>`).join('')}</ol></div>`).join('')}</section>`).join('')
     el.querySelectorAll<HTMLAnchorElement>('a[data-id]').forEach(a => a.onclick = ev => { ev.preventDefault(); location.hash = a.dataset.id!; location.reload() })
   }
   sync()

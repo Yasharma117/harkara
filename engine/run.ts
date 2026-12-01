@@ -36,7 +36,13 @@ const recorded = (h: HouseId, g: General): General => ({
 })
 const cfg = loadConfig()
 { const r = ((Number(a.rotate) % 4) + 4) % 4, chains = HOUSES.map(h => cfg.houses[h]); HOUSES.forEach((h, i) => (cfg.houses[h] = chains[(i + r) % 4])) }
-if (a.local) for (const h of HOUSES) cfg.houses[h] = [{ provider: 'local', model: 'local' }]
+// --local: every house on one model. COUNCIL_MODEL (provider:model, e.g. openrouter:thinkingmachines/inkling-2-mini) puts them
+// on a hosted model instead, with the local model as the turn-by-turn backup
+const council = process.env.COUNCIL_MODEL
+if (a.local) for (const h of HOUSES) cfg.houses[h] = [
+  ...(council ? [{ provider: council.slice(0, council.indexOf(':')), model: council.slice(council.indexOf(':') + 1), extra: { reasoning: { effort: 'low' } } }] : []),
+  { provider: 'local', model: 'local', extra: { max_tokens: 700 } },
+]
 const live = a.models || a.local
 const generals = Object.fromEntries(HOUSES.map(h => [h, live ? recorded(h, modelGeneral(h, cfg)) : scripted(h)])) as Record<HouseId, General>
 const doctrines: Partial<Record<HouseId, string>> = a.doctrines ? JSON.parse(readFileSync(a.doctrines, 'utf8')) : {}

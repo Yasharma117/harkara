@@ -33,6 +33,11 @@ function dealt(h: HouseId, key: string, r: () => number): Entry {
     if ('text' in c) return { id: `lot-${key}-${h}`, house: h, by: LOT, text: c.text, at: '', visitor: '' }
   }
 }
+// the model each council battle runs on, in turn (LADDER_MODELS=local,openrouter:thinkingmachines/inkling-2-mini).
+// 'local' is the runner's Gemma; anything else is a hosted model, given to run.ts as COUNCIL_MODEL
+const MODELS = (process.env.LADDER_MODELS ?? 'local').split(',').map(s => s.trim()).filter(Boolean)
+const MODEL_NAME: Record<string, string> = { local: 'Gemma 4 E4B', 'openrouter:thinkingmachines/inkling-2-mini': 'Inkling 2 Mini' }
+const keyFor = (m: string) => ({ openrouter: 'OPENROUTER_API_KEY', groq: 'GROQ_API_KEY', nim: 'NVIDIA_API_KEY' } as Record<string, string>)[m.split(':')[0]]
 const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32)
 
 // plan: one per date, written before any battle runs
@@ -60,7 +65,9 @@ for (const b of plan) {
   if (results.some(r => r.battles.some(x => x.id === b.id))) continue // already posted
   const docFile = join(DIR, `${b.id}.doctrines.json`)
   writeFileSync(docFile, JSON.stringify(Object.fromEntries(Object.entries(b.entries).map(([h, e]) => [h, e!.text]))))
-  const r = spawnSync(process.execPath, [join(import.meta.dirname, 'run.ts'), '--local', '--doctrines', docFile, '--id', b.id, '--seed', String(b.seed), '--watches', a.watches!], { stdio: 'inherit', env: process.env })
+  let m = MODELS[plan.indexOf(b) % MODELS.length]
+  if (m !== 'local' && !process.env[keyFor(m) ?? '']) { console.error(`::warning::ladder ${b.id}: no ${keyFor(m)} for ${m}; this battle runs on the local model`); m = 'local' }
+  const r = spawnSync(process.execPath, [join(import.meta.dirname, 'run.ts'), '--local', '--doctrines', docFile, '--id', b.id, '--seed', String(b.seed), '--watches', a.watches!], { stdio: 'inherit', env: { ...process.env, COUNCIL_MODEL: m === 'local' ? '' : m } })
   if (r.status === 2) { console.error(`ladder ${b.id}: model server down, resumes on the next run`); process.exit(2) }
   const end = r.status === 0 ? read<any>(join(REPLAY, b.id, 'end.json'), null) : null
   if (!end) { // not the model server: something in this battle itself. Retire its entries so it can't block every night
@@ -69,7 +76,7 @@ for (const b of plan) {
     writeFileSync(join(DIR, 'used.json'), JSON.stringify([...used])); continue
   }
   // results reveal each doctrine only now, after its battle; the visitor hash never leaves the box
-  const row = { id: b.id, winner: end.winner, reason: end.reason, entries: HOUSES.map(h => ({ house: h, entry: b.entries[h]?.by === LOT ? null : b.entries[h]?.id ?? null, by: b.entries[h]?.by === LOT ? null : b.entries[h]?.by ?? null, text: b.entries[h]?.text ?? null, score: end.scores[h] })).sort((x, y) => y.score - x.score) }
+  const row = { id: b.id, model: MODEL_NAME[m] ?? m, winner: end.winner, reason: end.reason, entries: HOUSES.map(h => ({ house: h, entry: b.entries[h]?.by === LOT ? null : b.entries[h]?.id ?? null, by: b.entries[h]?.by === LOT ? null : b.entries[h]?.by ?? null, text: b.entries[h]?.text ?? null, score: end.scores[h] })).sort((x, y) => y.score - x.score) }
   const day = results.find(r => r.date === date) ?? (results.push({ date, battles: [] }), results.at(-1)!)
   day.battles.push(row)
   for (const e of Object.values(b.entries)) if (e!.by !== LOT) used.add(e!.id)
