@@ -7,7 +7,8 @@ set -uo pipefail
 REPO=${REPO:-$HOME/otherfm/harkara-council} # its own clone: never touches the working copy
 MODEL=${MODEL:-/Volumes/HOARDE/models/Inkling-2-Mini-GSQ-RCO-IQ2_S.gguf}
 PORT=${PORT:-8091}
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" # ~/.local/bin first: its Node (26) runs .ts files; Homebrew's 22 can't
+node -e 'process.exit(+process.versions.node.split(".")[0] >= 23 ? 0 : 1)' || { echo "need Node 23+ (have $(node --version))"; exit 1; }
 [ -d "$REPO/.git" ] || git clone -q https://github.com/Yasharma117/harkara.git "$REPO" || exit 1
 cd "$REPO" || exit 1
 log() { echo "$(date '+%F %T') $*"; }
