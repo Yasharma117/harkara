@@ -18,11 +18,11 @@ jobs:
       LLAMA: b12600 # llama.cpp release, pinned so a new build can't break a night
       MODEL_URL: https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_0.gguf
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - run: npm ci --ignore-scripts
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with: { path: ~/llm, key: 'llm-${{ env.LLAMA }}-gemma-4-E4B-it-Q4_0' }
       - name: Start the local model (same model for every house in a War Council battle)
         run: |

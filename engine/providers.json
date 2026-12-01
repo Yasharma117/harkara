@@ -1,5 +1,5 @@
 {
-  "_note": "Free tiers change without notice. Edit here, not in code. `npm run check` pings every model below. Checked 2026-11-28: NIM retired gemma-4-31b-it (24 Nov); kimi-k3.1-pro and mistral-large-4 took over 3 minutes per turn on NIM's free tier, so they're out. 'extra' is sent with each request: thinking off (NIM) or low (Groq gpt-oss), else they reason past the time limit.",
+  "_note": "Free tiers change without notice. Edit here, not in code. `npm run check` pings every model below. Checked 2026-11-28: NIM retired gemma-4-31b-it (24 Nov); kimi-k3.1-pro and mistral-large-4 took over 3 minutes per turn on NIM's free tier, so they're out. 'extra' is sent with each request: thinking off (NIM) or low (Groq gpt-oss), else they reason past the time limit. Local (the runner's CPU model, last in every chain): 10-minute timeout and 700-token answers.",
   "providers": {
     "groq": {
       "base": "https://api.groq.com/openai/v1",
@@ -27,7 +27,8 @@
       "key": "",
       "rpm": 0,
       "tpm": 0,
-      "json": true
+      "json": true,
+      "timeout": 600
     }
   },
   "houses": {
@@ -48,7 +49,10 @@
       },
       {
         "provider": "local",
-        "model": "local"
+        "model": "local",
+        "extra": {
+          "max_tokens": 700
+        }
       }
     ],
     "kite": [
@@ -65,7 +69,10 @@
       },
       {
         "provider": "local",
-        "model": "local"
+        "model": "local",
+        "extra": {
+          "max_tokens": 700
+        }
       }
     ],
     "orchid": [
@@ -96,7 +103,10 @@
       },
       {
         "provider": "local",
-        "model": "local"
+        "model": "local",
+        "extra": {
+          "max_tokens": 700
+        }
       }
     ],
     "tiger": [
@@ -118,7 +128,10 @@
       },
       {
         "provider": "local",
-        "model": "local"
+        "model": "local",
+        "extra": {
+          "max_tokens": 700
+        }
       }
     ]
   }

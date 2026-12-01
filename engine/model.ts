@@ -5,7 +5,7 @@ import { EDGES, HOUSES, NODES, type HouseId } from './map.ts'
 import { SMOKES, TICKS, VERBS, type Decision, type General, type GeneralView } from './sim.ts'
 import { fence } from './doctrine.ts'
 
-export interface Provider { base: string; key: string; rpm: number; tpm: number; json: boolean }
+export interface Provider { base: string; key: string; rpm: number; tpm: number; json: boolean; timeout?: number } // timeout: seconds per answer (default 120)
 export interface Link { provider: string; model: string; extra?: Record<string, unknown> } // extra: sent with each request (e.g. thinking off)
 export interface Config { providers: Record<string, Provider>; houses: Record<HouseId, Link[]> }
 export function loadConfig(): Config {
@@ -128,12 +128,13 @@ export function modelGeneral(h: HouseId, cfg: Config = loadConfig(), env: Record
             method: 'POST',
             headers: { 'content-type': 'application/json', ...(p.key ? { authorization: `Bearer ${env[p.key]}` } : {}) },
             body: JSON.stringify({ model: link.model, messages, temperature: 0.7, max_tokens: 1200, ...(p.json ? { response_format: { type: 'json_object' } } : {}), ...link.extra }), // extra: thinking off/low (providers.json), so the answer comes fast and isn't empty
-            signal: AbortSignal.timeout(120_000),
+            signal: AbortSignal.timeout((p.timeout ?? 120) * 1000),
           })
         } catch (e) {
           const slow = (e as Error).name === 'TimeoutError'
-          console.error(`::warning::${h} ${link.provider}:${link.model} ${slow ? 'took over 2 minutes' : 'unreachable'}`)
-          if (slow) { if ((timeouts[at] = (timeouts[at] ?? 0) + 1) >= 3) dead.add(at); break } // too slow: its backup answers this turn; three strikes and it's out for the night
+          console.error(`::warning::${h} ${link.provider}:${link.model} ${slow ? `took over ${p.timeout ?? 120}s` : 'unreachable'}`)
+          // too slow: its backup answers this turn (three strikes and it's out for the night). The last link has no backup: it retries
+          if (slow && chain.slice(at + 1).some(l => !cfg.providers[l.provider].key || env[cfg.providers[l.provider].key])) { if ((timeouts[at] = (timeouts[at] ?? 0) + 1) >= 3) dead.add(at); break }
           await sleep(5_000 * 2 ** attempt); continue
         }
         if (r.status === 429 || r.status >= 500) { await sleep((Number(r.headers.get('retry-after')) || 10 * 2 ** attempt) * 1000); continue }
