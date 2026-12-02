@@ -28,7 +28,7 @@ for i in $(seq 1 150); do curl -fs "http://127.0.0.1:$PORT/health" >/dev/null &&
 curl -fs "http://127.0.0.1:$PORT/health" >/dev/null || { log "Inkling didn't start"; tail -20 /tmp/harkara-inkling.log; exit 1; }
 
 # battle 2 only, all four generals on Inkling; dealt tactics (the Mac doesn't read the visitor queue)
-caffeinate -i env LOCAL_LLM_URL="http://127.0.0.1:$PORT/v1" LOCAL_MAX_TOKENS=3000 LOCAL_EXTRA='{"chat_template_kwargs":{"reasoning_effort":"low"}}' LADDER_MODELS=local,inkling LADDER_DIR="$(mktemp -d)" \
+caffeinate -i env LOCAL_SERIAL=1 LOCAL_LLM_URL="http://127.0.0.1:$PORT/v1" LOCAL_MAX_TOKENS=3000 LOCAL_EXTRA='{"chat_template_kwargs":{"reasoning_effort":"low"}}' LADDER_MODELS=local,inkling LADDER_DIR="$(mktemp -d)" \
   node engine/ladder.ts --battles 2 --only 2 --date "$DATE" --watches "${WATCHES:-30}" || { log "battle failed"; exit 1; }
 [ -f "client/public/replay/$ID/end.json" ] || { log "no result for $ID"; exit 1; }
 
