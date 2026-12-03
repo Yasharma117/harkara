@@ -24,7 +24,7 @@ log "starting Inkling on the GPU"
 llama-server -m "$MODEL" --host 127.0.0.1 --port "$PORT" -c 8192 -np 1 --jinja -ngl 99 > /tmp/harkara-inkling.log 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
-for i in $(seq 1 150); do curl -fs "http://127.0.0.1:$PORT/health" >/dev/null && break; sleep 2; done
+for i in $(seq 1 600); do curl -fs "http://127.0.0.1:$PORT/health" >/dev/null && break; sleep 2; done
 curl -fs "http://127.0.0.1:$PORT/health" >/dev/null || { log "Inkling didn't start"; tail -20 /tmp/harkara-inkling.log; exit 1; }
 
 # battle 2 only, all four generals on Inkling; dealt tactics (the Mac doesn't read the visitor queue)
