@@ -1,9 +1,10 @@
-# Every night at about 01:47 IST: today's battle with the model generals, then the War Council on a local model.
+# Every 3 hours (GitHub starts scheduled runs 5-20 h late, so one nightly slot isn't enough): the first run of the IST day fights
+# today's battles, the rest see them posted and stop after the checkout. Each run: today's battle with the model generals, then the War Council on a local model.
 # Free on a public repo. Results are committed to main, and Cloudflare Pages redeploys the site.
 # Secrets (Settings → Secrets and variables → Actions): LADDER_API, LADDER_TOKEN, and any of GROQ_API_KEY, NVIDIA_API_KEY, OPENROUTER_API_KEY.
 name: nightly
 on:
-  schedule: [{ cron: '17 20 * * *' }] # 01:47 IST; off the hour, when GitHub's queue is shorter
+  schedule: [{ cron: '17 */3 * * *' }] # 02:47, 05:47, 08:47 IST ...; off the hour, when GitHub's queue is shorter
   workflow_dispatch:
     inputs:
       battles: { description: 'War Council battles tonight', default: '2' }
@@ -19,12 +20,23 @@ jobs:
       MODEL_URL: https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_0.gguf
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - name: Anything left to fight today?
+        id: check
+        run: |
+          D=$(TZ=Asia/Kolkata date +%F); need="daily-$D ladder-$D-1"
+          [ "$(TZ=Asia/Kolkata date +%-H)" -ge 6 ] && need="$need ladder-$D-2" # before 06:00 battle 2 waits for the Mac
+          for id in $need; do grep -q "\"id\":\"$id\"" client/public/replay/index.json || { echo "to fight: $id"; echo "todo=1" >> "$GITHUB_OUTPUT"; exit 0; }; done
+          echo "today's battles are all up"
+      - if: steps.check.outputs.todo || github.event_name == 'workflow_dispatch'
+        uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
-      - run: npm ci --ignore-scripts
-      - uses: actions/cache@v5
+      - if: steps.check.outputs.todo || github.event_name == 'workflow_dispatch'
+        run: npm ci --ignore-scripts
+      - if: steps.check.outputs.todo || github.event_name == 'workflow_dispatch'
+        uses: actions/cache@v5
         with: { path: ~/llm, key: 'llm-${{ env.LLAMA }}-gemma-4-E4B-it-Q4_0' }
-      - name: Start the local model (same model for every house in a War Council battle)
+      - if: steps.check.outputs.todo || github.event_name == 'workflow_dispatch'
+        name: Start the local model (same model for every house in a War Council battle)
         run: |
           mkdir -p ~/llm/bin
           if [ ! -x ~/llm/bin/llama-server ]; then
@@ -36,7 +48,8 @@ jobs:
           nohup ~/llm/bin/llama-server -m ~/llm/ladder.gguf --host 127.0.0.1 --port 8080 -c 32768 -np 4 --jinja --reasoning off -t 4 > ~/llm/server.log 2>&1 &
           for i in $(seq 1 90); do curl -fs http://127.0.0.1:8080/health >/dev/null && echo "model ready" && exit 0; sleep 2; done
           cat ~/llm/server.log; exit 1
-      - name: Battle
+      - if: steps.check.outputs.todo || github.event_name == 'workflow_dispatch'
+        name: Battle
         run: bash deploy/nightly-actions.sh
         env:
           LADDER_BATTLES: ${{ inputs.battles || '2' }}

@@ -60,12 +60,13 @@ if (!plan) {
   }
   writeFileSync(planFile, JSON.stringify(plan))
 }
-const retire = () => writeFileSync(join(DIR, 'retire.json'), JSON.stringify(queue.map(e => e.id).filter(id => !used.has(id))))
+const kept = new Set<string>() // entries of battles --only left for another run
+const retire = () => writeFileSync(join(DIR, 'retire.json'), JSON.stringify(queue.map(e => e.id).filter(id => !used.has(id) && !kept.has(id))))
 
 let failed = 0
 for (const b of plan) {
   if (results.some(r => r.battles.some(x => x.id === b.id))) continue // already posted (e.g. the Mac fought battle 2 first)
-  if (a.only && !a.only.split(',').includes(String(plan.indexOf(b) + 1))) continue // --only 2: this machine fights just those
+  if (a.only && !a.only.split(',').includes(String(plan.indexOf(b) + 1))) { for (const e of Object.values(b.entries)) kept.add(e!.id); continue } // --only 2: this machine fights just those; the others' entries stay queued
   const docFile = join(DIR, `${b.id}.doctrines.json`)
   writeFileSync(docFile, JSON.stringify(Object.fromEntries(Object.entries(b.entries).map(([h, e]) => [h, e!.text]))))
   let m = MODELS[plan.indexOf(b) % MODELS.length]

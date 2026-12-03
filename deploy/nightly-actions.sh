@@ -23,7 +23,8 @@ if [ -n "${TEST_QUEUE:-}" ] || { [ -n "${LADDER_API:-}" ] && [ -n "${LADDER_TOKE
   # TEST_QUEUE: a rehearsal reads entries from a file instead of the API (and nothing gets marked as played)
   if { [ -n "${TEST_QUEUE:-}" ] && cp "$TEST_QUEUE" data/ladder/queue.json; } || { [ -z "${TEST_QUEUE:-}" ] && curl -fsS --retry 3 --retry-all-errors -H "authorization: Bearer $LADDER_TOKEN" "$LADDER_API/api/queue" -o data/ladder/queue.json; }; then
     node -e 'const fs=require("fs");const q=JSON.parse(fs.readFileSync("data/ladder/queue.json","utf8"));fs.writeFileSync("data/ladder/queue.jsonl",q.map(e=>JSON.stringify(e)).join("\n")+(q.length?"\n":""));console.log(`war council: ${q.length} queued`)'
-    retry node engine/ladder.ts || { echo "::error::war council battles failed"; status=1; }
+    ONLY=""; [ "$(TZ=Asia/Kolkata date +%-H)" -lt 6 ] && ONLY=1 && echo "::notice::before 06:00 IST: battle 2 is left for the Mac (deploy/mac-council.sh); a later run fights it if the Mac didn't"
+    retry node engine/ladder.ts ${ONLY:+--only $ONLY} || { echo "::error::war council battles failed"; status=1; }
   else echo "::error::couldn't read the War Council queue from $LADDER_API"; status=1; fi
 else echo "::notice::LADDER_API / LADDER_TOKEN not set: skipping the War Council"; fi
 
