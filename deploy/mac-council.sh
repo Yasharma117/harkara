@@ -27,9 +27,10 @@ trap 'kill $SERVER 2>/dev/null' EXIT
 for i in $(seq 1 600); do curl -fs "http://127.0.0.1:$PORT/health" >/dev/null && break; sleep 2; done
 curl -fs "http://127.0.0.1:$PORT/health" >/dev/null || { log "Inkling didn't start"; tail -20 /tmp/harkara-inkling.log; exit 1; }
 
+# 12 watches, not 30: the fanless 16 GB Air slows to ~3 min a turn and stalled after 4 h on 3 Dec
 # battle 2 only, all four generals on Inkling; dealt tactics (the Mac doesn't read the visitor queue)
 caffeinate -i env LOCAL_SERIAL=1 LOCAL_LLM_URL="http://127.0.0.1:$PORT/v1" LOCAL_MAX_TOKENS=3000 LOCAL_EXTRA='{"chat_template_kwargs":{"reasoning_effort":"low"}}' LADDER_MODELS=local,inkling LADDER_DIR="$(mktemp -d)" \
-  node engine/ladder.ts --battles 2 --only 2 --date "$DATE" --watches "${WATCHES:-30}" || { log "battle failed"; exit 1; }
+  node engine/ladder.ts --battles 2 --only 2 --date "$DATE" --watches "${WATCHES:-12}" || { log "battle failed"; exit 1; }
 [ -f "client/public/replay/$ID/end.json" ] || { log "no result for $ID"; exit 1; }
 
 git add "client/public/replay/$ID" client/public/replay/index.json client/public/replay/ladder.json
