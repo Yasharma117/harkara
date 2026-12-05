@@ -28,19 +28,11 @@ if [ -n "${TEST_QUEUE:-}" ] || { [ -n "${LADDER_API:-}" ] && [ -n "${LADDER_TOKE
   else echo "::error::couldn't read the War Council queue from $LADDER_API"; status=1; fi
 else echo "::notice::LADDER_API / LADDER_TOKEN not set: skipping the War Council"; fi
 
-# publish: finished battles go straight onto main, and Cloudflare Pages redeploys the site from it
-for d in client/public/replay/*/; do [ -f "$d/end.json" ] && git add "$d"; done
-git add client/public/replay/index.json client/public/replay/ladder.json 2>/dev/null
+# publish: finished battles go straight onto main (merged onto the Mac's push if it came first), and Pages redeploys
 published=0
-if git diff --cached --quiet; then echo "nothing new to publish"; published=1
-elif git commit -qm "battle $ID"; then
-  if [ "${PUSH:-1}" = 0 ]; then published=1; echo "::notice::rehearsal: committed locally, not pushed"
-  else
-    # main may have moved during the run (a push from the laptop): replay tonight's commit on top and try again
-    for try in 1 2 3; do git push -q origin HEAD:main && { published=1; break; }; git pull -q --rebase origin main || { git rebase --abort; break; }; done
-    [ "$published" = 1 ] && echo "::notice::published battle $ID on main" || { echo "::error::couldn't publish battle $ID"; status=1; }
-  fi
-else echo "::error::couldn't commit battle $ID"; status=1; fi
+if [ "${PUSH:-1}" = 0 ]; then published=1; echo "::notice::rehearsal: nothing pushed"
+elif node deploy/publish.mjs "battle $ID"; then published=1; echo "::notice::published on main"
+else echo "::error::couldn't publish battle $ID"; status=1; fi
 # only now mark entries as played (fought) or retired (not drawn, or their battle failed), so a failed push leaves them queued
 if [ "$published" = 1 ] && [ -n "${LADDER_API:-}" ] && [ -z "${TEST_QUEUE:-}" ]; then
   ids=$(node -e 'const fs=require("fs"),r=f=>{try{return JSON.parse(fs.readFileSync("data/ladder/"+f,"utf8"))}catch{return[]}};console.log(JSON.stringify([...new Set([...r("used.json"),...r("retire.json")])].slice(0,500)))')

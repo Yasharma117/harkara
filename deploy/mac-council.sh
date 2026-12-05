@@ -33,7 +33,6 @@ caffeinate -i env LOCAL_SERIAL=1 LOCAL_LLM_URL="http://127.0.0.1:$PORT/v1" LOCAL
   node engine/ladder.ts --battles 2 --only 2 --date "$DATE" --watches "${WATCHES:-12}" || { log "battle failed"; exit 1; }
 [ -f "client/public/replay/$ID/end.json" ] || { log "no result for $ID"; exit 1; }
 
-git add "client/public/replay/$ID" client/public/replay/index.json client/public/replay/ladder.json
-git commit -qm "council $ID on Inkling 2 Mini (Mac GPU)" || exit 1
-for try in 1 2 3; do git push -q origin HEAD:main && { log "published $ID"; exit 0; }; git pull -q --rebase origin main || break; done
+# merges onto GitHub's latest battle lists if it pushed meanwhile (5 Dec: a plain rebase conflicted and the battle was lost)
+node deploy/publish.mjs "council on Inkling 2 Mini (Mac GPU)" && { log "published $ID"; exit 0; }
 log "couldn't push $ID"; exit 1
