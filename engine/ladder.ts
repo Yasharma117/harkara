@@ -36,7 +36,7 @@ function dealt(h: HouseId, key: string, r: () => number): Entry {
 // the model each council battle runs on, in turn (LADDER_MODELS=local,openrouter:thinkingmachines/inkling-2-mini).
 // 'local' is the runner's Gemma; anything else is a hosted model, given to run.ts as COUNCIL_MODEL
 const MODELS = (process.env.LADDER_MODELS ?? 'local').split(',').map(s => s.trim()).filter(Boolean)
-// a name without ':' is a model on the local server (local = the runner's Gemma; inkling = Inkling on the Mac's GPU, deploy/mac-council.sh)
+// a name without ':' is a model on the local server (local = the runner's Gemma)
 const MODEL_NAME: Record<string, string> = { local: 'Gemma 4 E4B', inkling: 'Inkling 2 Mini', 'openrouter:thinkingmachines/inkling-2-mini': 'Inkling 2 Mini' }
 const hosted = (m: string) => m.includes(':')
 const keyFor = (m: string) => ({ openrouter: 'OPENROUTER_API_KEY', groq: 'GROQ_API_KEY', nim: 'NVIDIA_API_KEY' } as Record<string, string>)[m.split(':')[0]]
@@ -65,7 +65,7 @@ const retire = () => writeFileSync(join(DIR, 'retire.json'), JSON.stringify(queu
 
 let failed = 0
 for (const b of plan) {
-  if (results.some(r => r.battles.some(x => x.id === b.id))) continue // already posted (e.g. the Mac fought battle 2 first)
+  if (results.some(r => r.battles.some(x => x.id === b.id))) continue // already posted (an earlier run today)
   if (a.only && !a.only.split(',').includes(String(plan.indexOf(b) + 1))) { for (const e of Object.values(b.entries)) kept.add(e!.id); continue } // --only 2: this machine fights just those; the others' entries stay queued
   const docFile = join(DIR, `${b.id}.doctrines.json`)
   writeFileSync(docFile, JSON.stringify(Object.fromEntries(Object.entries(b.entries).map(([h, e]) => [h, e!.text]))))

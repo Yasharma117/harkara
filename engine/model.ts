@@ -20,13 +20,6 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 // Sliding one-minute window per provider. ponytail: in-process only; one battle at a time on the box.
 const windows = new Map<string, { t: number; tokens: number }[]>()
-// LOCAL_SERIAL=1: one local request in flight at a time. A one-slot server (the Mac's Inkling) queues the rest, and a queued
-// request passes Node's 5-minute wait-for-headers limit, fails as "unreachable", and its finished answer is thrown away.
-let localTurn: Promise<unknown> = Promise.resolve()
-const inTurn = <T>(on: boolean, go: () => Promise<T>): Promise<T> => {
-  if (!on) return go()
-  const run = localTurn.then(go, go); localTurn = run.catch(() => {}); return run
-}
 async function take(name: string, p: Provider, tokens: number) {
   const w = windows.get(name) ?? windows.set(name, []).get(name)!
   while (true) {
@@ -131,12 +124,12 @@ export function modelGeneral(h: HouseId, cfg: Config = loadConfig(), env: Record
         await take(link.provider, p, est)
         let r: Response
         try {
-          r = await inTurn(link.provider === 'local' && !!process.env.LOCAL_SERIAL, () => f(`${p.base}/chat/completions`, {
+          r = await f(`${p.base}/chat/completions`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', ...(p.key ? { authorization: `Bearer ${env[p.key]}` } : {}) },
             body: JSON.stringify({ model: link.model, messages, temperature: 0.7, max_tokens: 1200, ...(p.json ? { response_format: { type: 'json_object' } } : {}), ...link.extra }), // extra: thinking off/low (providers.json), so the answer comes fast and isn't empty
             signal: AbortSignal.timeout((p.timeout ?? 120) * 1000),
-          }))
+          })
         } catch (e) {
           const slow = (e as Error).name === 'TimeoutError'
           console.error(`::warning::${h} ${link.provider}:${link.model} ${slow ? `took over ${p.timeout ?? 120}s` : 'unreachable'}`)

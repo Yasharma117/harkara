@@ -23,8 +23,7 @@ jobs:
       - name: Anything left to fight today?
         id: check
         run: |
-          D=$(TZ=Asia/Kolkata date +%F); need="daily-$D ladder-$D-1"
-          [ "$(TZ=Asia/Kolkata date +%-H)" -ge 6 ] && need="$need ladder-$D-2" # before 06:00 battle 2 waits for the Mac
+          D=$(TZ=Asia/Kolkata date +%F); need="daily-$D ladder-$D-1 ladder-$D-2"
           for id in $need; do grep -q "\"id\":\"$id\"" client/public/replay/index.json || { echo "to fight: $id"; echo "todo=1" >> "$GITHUB_OUTPUT"; exit 0; }; done
           echo "today's battles are all up"
       - if: steps.check.outputs.todo || github.event_name == 'workflow_dispatch'
@@ -53,7 +52,7 @@ jobs:
         run: bash deploy/nightly-actions.sh
         env:
           LADDER_BATTLES: ${{ inputs.battles || '2' }}
-          LADDER_MODELS: local # both council battles on the runner's Gemma; the Mac fights battle 2 on Inkling first when it's awake (deploy/mac-council.sh), and this run then skips it
+          LADDER_MODELS: local # both council battles on the runner's Gemma
           TEST_QUEUE: ${{ inputs.rehearsal && 'deploy/rehearsal-queue.json' || '' }}
           PUSH: ${{ inputs.rehearsal && '0' || '1' }}
           LADDER_API: ${{ secrets.LADDER_API }}
