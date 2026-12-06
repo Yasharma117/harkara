@@ -15,6 +15,8 @@ log() { echo "$(date '+%F %T') $*"; }
 DATE=$(TZ=Asia/Kolkata date +%F)
 ID="ladder-$DATE-2"
 
+# on battery the Mac drops back to sleep between brief wakes and every turn times out (6 Dec: 6 h, nothing fought)
+pmset -g batt | grep -q "AC Power" || { log "on battery: skipping; GitHub fights battle 2 on Gemma after 06:00"; exit 0; }
 [ -s "$MODEL" ] || { log "model file missing ($MODEL): is the drive mounted?"; exit 1; }
 git fetch -q origin main && git checkout -q -B main origin/main && git reset -q --hard origin/main || { log "couldn't update main"; exit 1; }
 grep -q "\"id\":\"$ID\"" client/public/replay/index.json && { log "$ID already fought"; exit 0; }
