@@ -1,5 +1,5 @@
 {
-  "_note": "Free tiers change without notice. Edit here, not in code. `npm run check` pings every model below. Checked 2026-11-28: NIM retired gemma-4-31b-it (24 Nov); kimi-k3.1-pro and mistral-large-4 took over 3 minutes per turn on NIM's free tier, so they're out. 'extra' is sent with each request: thinking off (NIM) or low (Groq gpt-oss), else they reason past the time limit. Local (the runner's CPU model, last in every chain): 10-minute timeout and 700-token answers.",
+  "_note": "Free tiers change without notice. Edit here, not in code. `npm run check` pings every model below. Checked 2026-11-28: NIM retired gemma-4-31b-it (24 Nov); kimi-k3.1-pro and mistral-large-4 took over 3 minutes per turn on NIM's free tier, so they're out. 22 Dec: NIM's nemotron-3-ultra-550b-a55b answered 400 'DEGRADED function' on 20-21 Dec and 404 from 22 Dec, so Orchid starts on nemotron-3.5-lightning. 'extra' is sent with each request: thinking off (NIM) or low (Groq gpt-oss), else they reason past the time limit. Local (the runner's CPU model, last in every chain): 10-minute timeout and 700-token answers.",
   "providers": {
     "groq": {
       "base": "https://api.groq.com/openai/v1",
@@ -76,15 +76,6 @@
       }
     ],
     "orchid": [
-      {
-        "provider": "nim",
-        "model": "nvidia/nemotron-3-ultra-550b-a55b",
-        "extra": {
-          "chat_template_kwargs": {
-            "enable_thinking": false
-          }
-        }
-      },
       {
         "provider": "nim",
         "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
